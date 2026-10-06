@@ -1,0 +1,13 @@
+import 'dotenv/config';
+import express from 'express';
+import helmet from 'helmet';
+import mongoose from 'mongoose';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import api from './routes/api.js';
+const app=express();app.disable('x-powered-by');app.set('trust proxy',1);app.use(helmet({contentSecurityPolicy:{directives:{'img-src':["'self'",'https:','data:'],'script-src':["'self'"],'style-src':["'self'","'unsafe-inline'",'https://fonts.googleapis.com'],'font-src':["'self'",'https://fonts.gstatic.com'],'connect-src':["'self'"]}}}));app.use(express.json({limit:'7mb'}));
+app.get('/api/health',(req,res)=>res.json({status:'ok',database:mongoose.connection.readyState===1?'connected':'demo'}));app.use('/api',api);app.use('/api',(req,res)=>res.status(404).json({message:'Endpoint not found'}));
+const dist=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../client/dist');app.use(express.static(dist));app.get('*',(req,res)=>res.sendFile(path.join(dist,'index.html')));
+app.use((err,req,res,next)=>{console.error(err.message);res.status(err.name==='ZodError'||err.name==='CastError'?400:err.code===11000?409:500).json({message:err.name==='ZodError'?err.issues.map(i=>`${i.path.join('.')}: ${i.message}`).join(', '):err.code===11000?'This bike slug already exists.':'Request could not be completed.'});});
+if(process.env.MONGODB_URI){await mongoose.connect(process.env.MONGODB_URI,{serverSelectionTimeoutMS:10000});if(!process.env.JWT_SECRET||process.env.JWT_SECRET.length<32)throw new Error('Set JWT_SECRET to at least 32 characters');}else console.log('Demo inventory mode: database writes are disabled.');
+app.listen(process.env.PORT||5000,'0.0.0.0',()=>console.log('Bikewala server ready'));

@@ -1,0 +1,4 @@
+import {z} from 'zod';
+import {imageReference} from './images.js';
+export const bikeInput=z.object({slug:z.string().regex(/^[a-z0-9-]+$/),name:z.string().min(1).max(100),brand:z.string().min(1),category:z.enum(['Supersport','Modern classic','Adventure','Street']),price:z.number().positive(),engine:z.number().positive(),power:z.number().positive(),weight:z.number().positive(),year:z.number().int().min(1990).max(2100),image:imageReference,color:z.string().max(100),description:z.string().max(2000),featured:z.boolean(),newArrival:z.boolean().default(false),status:z.enum(['available','sold']).default('available')});
+export const enquiryInput=z.object({name:z.string().min(2).max(100),email:z.string().email(),phone:z.string().regex(/^[+\d ()-]{10,20}$/),bike:z.string().max(100),bikeSlug:z.string().regex(/^[a-z0-9-]+$/),message:z.string().max(2000).default('')});
