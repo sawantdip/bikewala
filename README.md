@@ -46,16 +46,34 @@ server/src/
 render.yaml         Render Blueprint
 ```
 
-## Deploy to Render
+## Deploy to Render: Static Site + Web Service
 
-1. Push this folder to your GitHub repository; never commit `.env`.
-2. In Render, create a Blueprint from the repository. `render.yaml` configures a single Node web service, build/start commands and health check.
-3. Supply `MONGODB_URI` (MongoDB Atlas connection string), `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD`. Render generates `JWT_SECRET`.
-4. Allow Render's outbound connections in Atlas network access and use a database user limited to this database.
-5. Seed your Atlas database from your local terminal by setting the same MongoDB URI in `server/.env` and running `npm.cmd run seed`. Seeding preserves existing bikes.
-6. Open the Render URL and `/admin` to sign in and manage content.
+Both services use the same GitHub repo. Leave Root Directory blank because the project uses npm workspaces and shared files.
 
-See https://render.com/docs/deploy-node-express-app and https://render.com/docs/blueprint-spec.
+### 1. Backend Web Service
+
+- Runtime: Node; branch: main.
+- Build command: `npm ci --omit=dev`
+- Start command: `npm start -w server`
+- Health check: `/api/health`
+- Environment: `NODE_ENV=production`, `SERVE_CLIENT=false`, `MONGODB_URI`, `JWT_SECRET` (random 32+ characters), `ADMIN_EMAIL`, `ADMIN_PASSWORD` from your private server/.env.
+- Set `FRONTEND_URL` to the frontend's exact HTTPS origin when it is created. Multiple allowed origins can be comma-separated.
+- Add this service's Connect → Outbound IP ranges to MongoDB Atlas Network Access.
+
+### 2. Frontend Static Site
+
+- Build command: `npm ci && npm run build`
+- Publish directory: `client/dist`
+- Environment: `VITE_API_URL=https://YOUR-BACKEND.onrender.com` (the real backend origin, without /api).
+- Redirects/Rewrites: source `/*`, destination `/index.html`, action Rewrite. This enables direct /admin navigation.
+- After receiving the frontend URL, update backend `FRONTEND_URL=https://YOUR-FRONTEND.onrender.com`, then redeploy backend.
+- Changing VITE_API_URL requires a new frontend build/deploy. Never put database/admin secrets into frontend variables.
+
+The two-service render.yaml Blueprint describes the same setup. Supply the real public frontend/backend URLs when prompted; do not guess assigned Render URLs. Uploaded photos and logos resolve against the backend URL. Local development uses Vite's /api proxy when VITE_API_URL is blank. The backend can still serve the local React build when SERVE_CLIENT is unset.
+
+Use the existing Atlas database to keep bikes, reviews, settings and photos. No reseeding is needed for deployment.
+
+See https://render.com/docs/deploy-node-express-app and https://render.com/docs/static-sites.
 
 ## Admin and API
 
